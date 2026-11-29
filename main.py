@@ -6,7 +6,7 @@ def run_sleep_detector():
     os.system("python sleep_detector.py") 
 
 def run_app():
-    os.system("python .\web\\app.py")
+    os.system(r"python .\web\app.py")
 
 # def run_IOT(cmd):
 #     # Remember to include your port argument!

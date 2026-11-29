@@ -107,9 +107,15 @@ def write_vehicle_status(state: str, percentage: float): # ADD 'percentage' argu
     data = [d for d in data if d.get("id") != VEHICLE_INFO["id"]]
     data.append(entry)
 
-    # Write back
-    with open(JSON_FILE_PATH, "w") as f:
-        json.dump(data, f, indent=2)
+    # Write back atomically so concurrent readers (Flask) never see a truncated file
+    tmp_path = JSON_FILE_PATH + ".tmp"
+    try:
+        with open(tmp_path, "w") as f:
+            json.dump(data, f, indent=2)
+        os.replace(tmp_path, JSON_FILE_PATH)
+    except OSError:
+        # Windows can briefly raise PermissionError if Flask has the file open; skip this frame
+        pass
 
     # DEBUG: immediately send current letter+percentage to Arduino (non-blocking)
     try:

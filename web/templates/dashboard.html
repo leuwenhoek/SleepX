@@ -3,158 +3,274 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vehicle Sleep Detection Dashboard</title>
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    
+    <title>SleepX — Vehicle Telemetry</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-    <div class="container">
-        <header>
-            <h1>Real-Time Vehicle Detection</h1>
+    <div class="page-shell">
+        <header class="topbar">
+            <div class="brand-block">
+                <span class="eyebrow">SleepX &middot; Fleet Telemetry</span>
+                <h1>Real-Time Vehicle Detection</h1>
+            </div>
+
             <div class="header-right">
                 <div class="system-status">
-                    System Status: <span id="system-status" class="status-badge status-{{ 'error' if 'Not available' in stats.system_status else 'active' }}">
-                        {{ stats.system_status }}
+                    <span class="meta-label">System</span>
+                    <span id="system-status" class="status-pill status-{{ 'error' if 'Not available' in stats.system_status else 'active' }}">
+                        <span class="status-dot"></span>
+                        <span class="status-text">{{ stats.system_status }}</span>
                     </span>
                 </div>
-                <button class="refresh-btn" onclick="updateDashboard()">🔄 Force Refresh</button>
+                <button class="refresh-btn" id="refreshBtn" onclick="updateDashboard(true)" type="button">
+                    <svg class="refresh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                        <path d="M3 3v5h5"/>
+                        <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+                        <path d="M16 16h5v5"/>
+                    </svg>
+                    <span>Refresh</span>
+                </button>
             </div>
         </header>
 
-        <div class="stats-grid">
-            <div class="stat-card total">
+        <section class="stats-grid" aria-label="Fleet overview">
+            <article class="stat-card total">
+                <span class="stat-index">01</span>
                 <h3>Total Vehicles</h3>
                 <p id="stat-total">{{ stats.total_vehicles }}</p>
-            </div>
-            <div class="stat-card active">
+            </article>
+            <article class="stat-card active">
+                <span class="stat-index">02</span>
                 <h3>Currently Active</h3>
                 <p id="stat-active">{{ stats.active }}</p>
-            </div>
-            <div class="stat-card sleeping">
+            </article>
+            <article class="stat-card sleeping">
+                <span class="stat-index">03</span>
                 <h3>Currently Sleeping</h3>
                 <p id="stat-sleeping">{{ stats.sleeping }}</p>
-            </div>
-            <div class="stat-card">
+            </article>
+            <article class="stat-card">
+                <span class="stat-index">04</span>
                 <h3>Cars Active</h3>
                 <p id="stat-car">{{ stats.by_type.car }}</p>
-            </div>
-            <div class="stat-card">
+            </article>
+            <article class="stat-card">
+                <span class="stat-index">05</span>
                 <h3>Trucks Active</h3>
                 <p id="stat-truck">{{ stats.by_type.truck }}</p>
-            </div>
-        </div>
+            </article>
+        </section>
 
-        <div class="controls">
-            <span class="filter-label">Filter:</span>
-            <button class="filter-btn active" data-filter="all" onclick="filter('all')">All ({{ stats.total_vehicles }})</button>
-            <button class="filter-btn" data-filter="active" onclick="filter('active')">Active ({{ stats.active }})</button>
-            <button class="filter-btn" data-filter="sleeping" onclick="filter('sleeping')">Sleeping ({{ stats.sleeping }})</button>
-            <button class="filter-btn" data-filter="car" onclick="filter('car')">Cars ({{ stats.by_type.car }})</button>
-            <button class="filter-btn" data-filter="truck" onclick="filter('truck')">Trucks ({{ stats.by_type.truck }})</button>
-        </div>
-
-        <div class="vehicle-grid" id="vehiclesGrid">
-            {% for vehicle in vehicles %}
-                {% set status_class = 'active' if 'active' in vehicle.status|lower else 'sleeping' %}
-                <div class="vehicle-card" data-status="{{ status_class }}" data-type="{{ vehicle.type }}" onclick="showVehicleDetails({ vehicle , tojson , safe })">
-                    <h2>{{ vehicle.name }}</h2>
-                    <p><strong>ID:</strong> {{ vehicle.id }}</p>
-                    <p><strong>Type:</strong> {{ vehicle.type | capitalize }}</p>
-                    <p><strong>Last Update:</strong> {{ vehicle.last_update }}</p>
-                    <span class="status-badge status-{{ status_class }}">
-                        {{ vehicle.status | capitalize }}
-                    </span>
+        <section class="toolbar" aria-label="Filter vehicles">
+            <div class="controls">
+                <span class="filter-label">View</span>
+                <div class="filter-group" role="group" aria-label="Vehicle filters">
+                    <button class="filter-btn active" data-filter="all" onclick="filter('all')" type="button">
+                        All <span class="count">{{ stats.total_vehicles }}</span>
+                    </button>
+                    <button class="filter-btn" data-filter="active" onclick="filter('active')" type="button">
+                        Active <span class="count">{{ stats.active }}</span>
+                    </button>
+                    <button class="filter-btn" data-filter="sleeping" onclick="filter('sleeping')" type="button">
+                        Sleeping <span class="count">{{ stats.sleeping }}</span>
+                    </button>
+                    <button class="filter-btn" data-filter="car" onclick="filter('car')" type="button">
+                        Cars <span class="count">{{ stats.by_type.car }}</span>
+                    </button>
+                    <button class="filter-btn" data-filter="truck" onclick="filter('truck')" type="button">
+                        Trucks <span class="count">{{ stats.by_type.truck }}</span>
+                    </button>
                 </div>
+            </div>
+            <div class="sync-meta">
+                <span class="live-indicator"></span>
+                <span id="last-sync">Live polling &middot; 2s</span>
+            </div>
+        </section>
+
+        <main class="vehicle-grid" id="vehiclesGrid">
+            {% for vehicle in vehicles %}
+                {% set status_lower = vehicle.status|lower %}
+                {% if 'not running' in status_lower or 'not available' in status_lower %}
+                    {% set status_class = 'offline' %}
+                {% elif 'active' in status_lower %}
+                    {% set status_class = 'active' %}
+                {% else %}
+                    {% set status_class = 'sleeping' %}
+                {% endif %}
+                <article class="vehicle-card is-{{ status_class }}"
+                         data-status="{{ status_class }}"
+                         data-type="{{ vehicle.type }}"
+                         data-vehicle='{{ vehicle | tojson }}'
+                         onclick="showVehicleDetails(JSON.parse(this.dataset.vehicle))">
+                    <div class="card-top">
+                        <span class="vehicle-type">{{ vehicle.type }}</span>
+                        <span class="status-badge status-{{ status_class }}">
+                            <span class="status-dot"></span>
+                            {{ vehicle.status }}
+                        </span>
+                    </div>
+                    <h2 class="vehicle-name">{{ vehicle.name }}</h2>
+                    <div class="card-meta">
+                        <div class="meta-item">
+                            <span class="meta-key">Vehicle ID</span>
+                            <span class="meta-val">{{ vehicle.id }}</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-key">Last Update</span>
+                            <span class="meta-val">{{ vehicle.last_update }}</span>
+                        </div>
+                    </div>
+                    {% if vehicle.sleep_percentage is defined %}
+                    <div class="fatigue-meter">
+                        <div class="fatigue-header">
+                            <span class="meta-key">Fatigue Index</span>
+                            <span class="meta-val">{{ vehicle.sleep_percentage }}%</span>
+                        </div>
+                        <div class="fatigue-track">
+                            <div class="fatigue-fill" style="width: {{ [vehicle.sleep_percentage, 100]|min }}%;"></div>
+                        </div>
+                    </div>
+                    {% endif %}
+                    <div class="card-footer">
+                        <span>Inspect Telemetry</span>
+                        <span class="arrow" aria-hidden="true">&rarr;</span>
+                    </div>
+                </article>
             {% endfor %}
             {% if not vehicles and 'Not available' in stats.system_status %}
-                <p class="error-message">
-                    Detection data is **Not available**. The `sleep_detector.py` process may not be running or the `sleep_detection_data.json` file is missing.
-                </p>
+                <div class="error-message">
+                    <p class="error-title">Telemetry Unavailable</p>
+                    <p class="error-body">
+                        Detection data is <strong>not available</strong>. Ensure <code>sleep_detector.py</code> is running and <code>JSON/sleep_detection_data.json</code> exists.
+                    </p>
+                </div>
             {% endif %}
-        </div>
+        </main>
+
+        <footer class="page-footer">
+            <span>SleepX Drowsiness Monitoring Suite</span>
+            <span>Monochrome Edition</span>
+        </footer>
     </div>
 
-    <div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+    <div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
         <div class="modal-content" onclick="event.stopPropagation()">
             <div class="modal-header">
-                <h2 id="modalTitle">Vehicle Details</h2>
-                <button class="close-btn" onclick="closeModal()">&times;</button>
-            </div>
-            <div class="modal-body" id="modalBody">
+                <div>
+                    <span class="eyebrow">Vehicle Telemetry Record</span>
+                    <h2 id="modalTitle">Vehicle Details</h2>
                 </div>
+                <button class="close-btn" onclick="closeModal()" type="button" aria-label="Close modal">&times;</button>
+            </div>
+            <div class="modal-body" id="modalBody"></div>
         </div>
     </div>
 
     <script>
-        // --- MODAL FUNCTIONS ---
+        function escapeHtml(value) {
+            return String(value ?? '—')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function classifyStatus(statusText) {
+            const lower = String(statusText || '').toLowerCase();
+            if (lower.includes('not running') || lower.includes('not available')) return 'offline';
+            if (lower.includes('active')) return 'active';
+            return 'sleeping';
+        }
+
+        function formatTimestamp(raw) {
+            if (!raw) return '—';
+            const parsed = new Date(raw);
+            if (Number.isNaN(parsed.getTime())) return String(raw);
+            return parsed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+
         function showVehicleDetails(vehicle) {
             const modal = document.getElementById('modalOverlay');
             const modalTitle = document.getElementById('modalTitle');
             const modalBody = document.getElementById('modalBody');
-            
-            modalTitle.textContent = vehicle.name;
-            
-            // Determine status class by checking if 'active' is in the status string
-            const status_lower = vehicle.status.toLowerCase();
-            const statusBadgeClass = status_lower.includes('active') ? 'status-active' : 'status-sleeping';
-            
+
+            modalTitle.textContent = vehicle.name || 'Unnamed Vehicle';
+
+            const statusKey = classifyStatus(vehicle.status);
+            const statusBadgeClass = `status-${statusKey}`;
+            const typeText = vehicle.type
+                ? vehicle.type.charAt(0).toUpperCase() + vehicle.type.slice(1)
+                : '—';
+
+            const sleepRow = typeof vehicle.sleep_percentage === 'number'
+                ? `
+                    <div class="detail-row">
+                        <span class="detail-label">Fatigue Index</span>
+                        <span class="detail-value">${escapeHtml(vehicle.sleep_percentage.toFixed(1))}%</span>
+                    </div>
+                  `
+                : '';
+
             modalBody.innerHTML = `
                 <div class="detail-row">
                     <span class="detail-label">Vehicle ID</span>
-                    <span class="detail-value">${vehicle.id}</span>
+                    <span class="detail-value">${escapeHtml(vehicle.id)}</span>
                 </div>
                 <div class="detail-row">
-                    <span class="detail-label">Vehicle Name</span>
-                    <span class="detail-value">${vehicle.name}</span>
+                    <span class="detail-label">Driver / Unit</span>
+                    <span class="detail-value">${escapeHtml(vehicle.name)}</span>
                 </div>
                 <div class="detail-row">
-                    <span class="detail-label">Vehicle Type</span>
-                    <span class="detail-value">${vehicle.type.charAt(0).toUpperCase() + vehicle.type.slice(1)}</span>
+                    <span class="detail-label">Classification</span>
+                    <span class="detail-value">${escapeHtml(typeText)}</span>
                 </div>
                 <div class="detail-row">
                     <span class="detail-label">Status</span>
                     <span class="detail-value">
-                        <span class="modal-status-badge ${statusBadgeClass}">
-                            ${vehicle.status.charAt(0).toUpperCase() + vehicle.status.slice(1)}
+                        <span class="status-badge ${statusBadgeClass}">
+                            <span class="status-dot"></span>
+                            ${escapeHtml(vehicle.status)}
                         </span>
                     </span>
                 </div>
+                ${sleepRow}
                 <div class="detail-row">
                     <span class="detail-label">Last Update</span>
-                    <span class="detail-value">${vehicle.last_update}</span>
+                    <span class="detail-value">${escapeHtml(vehicle.last_update)}</span>
                 </div>
             `;
-            
+
             modal.classList.add('active');
         }
-        
+
         function closeModal(event) {
             const modal = document.getElementById('modalOverlay');
-            if (event) {
-                // If it's a click event, ensure it's not the modal content itself
-                if (event.target !== modal) return;
-            }
+            if (event && event.target !== modal) return;
             modal.classList.remove('active');
         }
-        
-        // Close modal on ESC key
+
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && document.getElementById('modalOverlay').classList.contains('active')) {
                 closeModal();
             }
         });
 
-        // --- REAL-TIME UPDATES VIA AJAX POLLING ---
-        
-        // Function to update the statistics cards
         function renderStats(stats) {
-            // Update the system status indicator
             const statusElement = document.getElementById('system-status');
             const statusText = stats.system_status || 'Unknown';
-            statusElement.textContent = statusText;
-            
-            // Update status badge class based on content
+            const textNode = statusElement.querySelector('.status-text');
+            if (textNode) {
+                textNode.textContent = statusText;
+            } else {
+                statusElement.textContent = statusText;
+            }
+
             if (statusText.includes('Not available')) {
                 statusElement.classList.remove('status-active');
                 statusElement.classList.add('status-error');
@@ -163,119 +279,154 @@
                 statusElement.classList.add('status-active');
             }
 
-
             document.getElementById('stat-total').textContent = stats.total_vehicles;
             document.getElementById('stat-active').textContent = stats.active;
             document.getElementById('stat-sleeping').textContent = stats.sleeping;
             document.getElementById('stat-car').textContent = stats.by_type.car;
             document.getElementById('stat-truck').textContent = stats.by_type.truck;
 
-            // Update filter button counts
-            document.querySelector('[data-filter="all"]').textContent = `All (${stats.total_vehicles})`;
-            document.querySelector('[data-filter="active"]').textContent = `Active (${stats.active})`;
-            document.querySelector('[data-filter="sleeping"]').textContent = `Sleeping (${stats.sleeping})`;
-            document.querySelector('[data-filter="car"]').textContent = `Cars (${stats.by_type.car})`;
-            document.querySelector('[data-filter="truck"]').textContent = `Trucks (${stats.by_type.truck})`;
+            const setFilterCount = (key, label, value) => {
+                const btn = document.querySelector(`[data-filter="${key}"]`);
+                if (btn) btn.innerHTML = `${label} <span class="count">${escapeHtml(value)}</span>`;
+            };
+
+            setFilterCount('all', 'All', stats.total_vehicles);
+            setFilterCount('active', 'Active', stats.active);
+            setFilterCount('sleeping', 'Sleeping', stats.sleeping);
+            setFilterCount('car', 'Cars', stats.by_type.car);
+            setFilterCount('truck', 'Trucks', stats.by_type.truck);
         }
 
-        // Function to update the vehicle cards grid
         function renderVehicles(vehicles, system_status) {
             const grid = document.getElementById('vehiclesGrid');
+            const controls = document.querySelector('.controls');
             const currentFilterElement = document.querySelector('.filter-btn.active');
             const currentFilter = currentFilterElement ? currentFilterElement.dataset.filter : 'all';
 
-            grid.innerHTML = ''; // Clear the current grid content
-            
-            if (vehicles.length === 0 && system_status.includes('Not available')) {
-                // Display a clear error message in the grid area if data is missing
+            grid.innerHTML = '';
+
+            if (vehicles.length === 0 && String(system_status || '').includes('Not available')) {
                 grid.innerHTML = `
-                    <p class="error-message">
-                        Detection data is **Not available**. The <code>sleep_detector.py</code> process may not be running or the <code>sleep_detection_data.json</code> file is missing.
-                    </p>
+                    <div class="error-message">
+                        <p class="error-title">Telemetry Unavailable</p>
+                        <p class="error-body">
+                            Detection data is <strong>not available</strong>. Ensure <code>sleep_detector.py</code> is running and <code>JSON/sleep_detection_data.json</code> exists.
+                        </p>
+                    </div>
                 `;
-                // Hide controls that rely on data
-                document.querySelector('.controls').style.display = 'none';
+                if (controls) controls.style.display = 'none';
                 return;
             }
-            
-            // Show controls if data is available
-            document.querySelector('.controls').style.display = 'flex';
 
+            if (controls) controls.style.display = 'flex';
+
+            if (vehicles.length === 0) {
+                grid.innerHTML = `
+                    <div class="empty-state">
+                        <p class="empty-title">No Active Units</p>
+                        <p class="empty-body">Waiting for incoming telemetry from connected vehicles.</p>
+                    </div>
+                `;
+                return;
+            }
 
             vehicles.forEach(vehicle => {
-                const card = document.createElement('div');
-                
-                // Determine the status class for JavaScript-rendered cards
-                const status_lower = vehicle.status.toLowerCase();
-                const status = status_lower.includes('active') ? 'active' : 'sleeping';
-                const statusClass = `status-${status}`;
-                
-                card.className = 'vehicle-card';
-                card.dataset.status = status;
-                card.dataset.type = vehicle.type;
-                // Important: Pass the vehicle data object to the click handler
+                const card = document.createElement('article');
+                const statusKey = classifyStatus(vehicle.status);
+                const statusClass = `status-${statusKey}`;
+
+                card.className = `vehicle-card is-${statusKey}`;
+                card.dataset.status = statusKey;
+                card.dataset.type = String(vehicle.type || '').toLowerCase();
                 card.onclick = () => showVehicleDetails(vehicle);
 
+                const hasPct = typeof vehicle.sleep_percentage === 'number';
+                const pctClamped = hasPct ? Math.max(0, Math.min(100, vehicle.sleep_percentage)) : 0;
+                const fatigueBlock = hasPct
+                    ? `
+                        <div class="fatigue-meter">
+                            <div class="fatigue-header">
+                                <span class="meta-key">Fatigue Index</span>
+                                <span class="meta-val">${escapeHtml(vehicle.sleep_percentage.toFixed(1))}%</span>
+                            </div>
+                            <div class="fatigue-track">
+                                <div class="fatigue-fill" style="width: ${pctClamped}%;"></div>
+                            </div>
+                        </div>
+                      `
+                    : '';
+
                 card.innerHTML = `
-                    <h2>${vehicle.name}</h2>
-                    <p><strong>ID:</strong> ${vehicle.id}</p>
-                    <p><strong>Type:</strong> ${vehicle.type.charAt(0).toUpperCase() + vehicle.type.slice(1)}</p>
-                    <p><strong>Last Update:</strong> ${vehicle.last_update}</p>
-                    <span class="status-badge ${statusClass}">
-                        ${vehicle.status.charAt(0).toUpperCase() + vehicle.status.slice(1)}
-                    </span>
+                    <div class="card-top">
+                        <span class="vehicle-type">${escapeHtml(vehicle.type)}</span>
+                        <span class="status-badge ${statusClass}">
+                            <span class="status-dot"></span>
+                            ${escapeHtml(vehicle.status)}
+                        </span>
+                    </div>
+                    <h2 class="vehicle-name">${escapeHtml(vehicle.name)}</h2>
+                    <div class="card-meta">
+                        <div class="meta-item">
+                            <span class="meta-key">Vehicle ID</span>
+                            <span class="meta-val">${escapeHtml(vehicle.id)}</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-key">Last Update</span>
+                            <span class="meta-val">${escapeHtml(formatTimestamp(vehicle.last_update))}</span>
+                        </div>
+                    </div>
+                    ${fatigueBlock}
+                    <div class="card-footer">
+                        <span>Inspect Telemetry</span>
+                        <span class="arrow" aria-hidden="true">&rarr;</span>
+                    </div>
                 `;
                 grid.appendChild(card);
             });
-            
-            // Re-apply the filter to the newly created cards
+
             filter(currentFilter);
         }
 
-        // Function to fetch data from the dedicated API and update the dashboard
-        function updateDashboard() {
-            // Fetch data from the new lightweight API endpoint
+        function updateDashboard(manual = false) {
+            const btn = document.getElementById('refreshBtn');
+            if (manual && btn) {
+                btn.classList.add('is-spinning');
+                setTimeout(() => btn.classList.remove('is-spinning'), 500);
+            }
+
             fetch('/api/data')
-                .then(response => {
-                    if (!response.ok) {
-                        // Check for 404/file not found error - this is now handled by the Flask route
-                        console.warn("API returned non-OK status, relying on JSON body for error state.");
-                    }
-                    return response.json(); // Parse the response as JSON
-                })
+                .then(response => response.json())
                 .then(data => {
-                    // Update stats and vehicles using JavaScript
                     renderStats(data.stats);
                     renderVehicles(data.vehicles, data.stats.system_status);
+                    const syncEl = document.getElementById('last-sync');
+                    if (syncEl) {
+                        const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                        syncEl.textContent = `Synced ${now}`;
+                    }
                 })
-                .catch(err => console.error("Real-time update failed:", err));
+                .catch(err => console.error('Real-time update failed:', err));
         }
 
-        // Start polling logic
         document.addEventListener('DOMContentLoaded', () => {
-            // Initial call to update the dashboard immediately after load (for fresh data)
             updateDashboard();
-            // Then start the interval for periodic updates every 2 seconds (2000 ms)
-            setInterval(updateDashboard, 2000); 
+            setInterval(() => updateDashboard(false), 2000);
         });
 
-        // --- FILTER FUNCTION (remains the same) ---
         function filter(type) {
             document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
             const activeBtn = document.querySelector(`[data-filter="${type}"]`);
-            if (activeBtn) {
-                activeBtn.classList.add('active');
-            }
+            if (activeBtn) activeBtn.classList.add('active');
 
             document.querySelectorAll('.vehicle-card').forEach(card => {
                 const status = card.dataset.status;
                 const vtype = card.dataset.type;
-                const show = 
+                const show =
                     type === 'all' ||
                     (type === 'active' && status === 'active') ||
                     (type === 'sleeping' && status === 'sleeping') ||
                     (type === vtype);
-                card.style.display = show ? 'block' : 'none';
+                card.style.display = show ? 'flex' : 'none';
             });
         }
     </script>

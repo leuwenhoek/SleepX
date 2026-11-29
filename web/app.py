@@ -2,9 +2,35 @@ from flask import Flask, jsonify, render_template
 import json
 from datetime import datetime
 import os
+import time
+
 app = Flask(__name__)
 # Assuming your JSON file is in a folder named 'JSON'
-PATH = os.path.join('JSON','sleep_detection_data.json')
+PATH = os.path.join('JSON', 'sleep_detection_data.json')
+_last_valid_data = None
+
+
+def load_vehicle_data(retries=3, delay=0.02):
+    """Safely read vehicle JSON, handling transient concurrent write/read races."""
+    global _last_valid_data
+    for attempt in range(retries):
+        try:
+            with open(PATH, 'r') as f:
+                data = json.load(f)
+            if not isinstance(data, list):
+                data = [data] if isinstance(data, dict) else []
+            _last_valid_data = data
+            return data, False
+        except FileNotFoundError:
+            _last_valid_data = None
+            return [], True
+        except (json.JSONDecodeError, PermissionError, OSError):
+            if attempt < retries - 1:
+                time.sleep(delay)
+    # Fall back to last known good snapshot instead of throwing a 500
+    if _last_valid_data is not None:
+        return _last_valid_data, False
+    return [], False
 
 # --- Helper Function to Process Data and Stats ---
 # The function now takes an optional 'error_state' argument.
@@ -57,40 +83,22 @@ def calculate_stats(data_list, error_state=False):
 
 @app.route('/')
 def index():
-    try:
-        with open(PATH) as f:
-            data = json.load(f)
-        stats = calculate_stats(data)
-        # Pass both 'vehicles' (the list) and 'stats' (the object)
-        return render_template('dashboard.html', vehicles=data, stats=stats)
-    except FileNotFoundError:
-        # If the JSON file is not found, send empty data and error stats
+    data, error_state = load_vehicle_data()
+    if error_state:
         print(f"ERROR: Data file not found at {PATH}. Displaying 'Not Available' status.")
-        stats = calculate_stats([], error_state=True)
-        # We need to pass a list to 'vehicles' to avoid Jinja loop errors
-        return render_template('dashboard.html', vehicles=[], stats=stats)
+    stats = calculate_stats(data, error_state=error_state)
+    return render_template('dashboard.html', vehicles=data, stats=stats)
 
 
 # This route serves fresh data for the AJAX polling in the front-end
 @app.route('/api/data')
 def get_data():
-    try:
-        with open(PATH) as f:
-            data = json.load(f)
-        stats = calculate_stats(data)
-        
-        # Return the full payload expected by the JavaScript updateDashboard function
-        return jsonify({
-            "vehicles": data,
-            "stats": stats
-        })
-    except FileNotFoundError:
-        # If the JSON file is not found, return an error payload
-        stats = calculate_stats([], error_state=True)
-        return jsonify({
-            "vehicles": [],
-            "stats": stats
-        })
+    data, error_state = load_vehicle_data()
+    stats = calculate_stats(data, error_state=error_state)
+    return jsonify({
+        "vehicles": data,
+        "stats": stats
+    })
 
 if __name__ == '__main__':
     app.run(debug=True)
